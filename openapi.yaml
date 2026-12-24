@@ -1,0 +1,212 @@
+openapi: 3.0.3
+info:
+  title: VK Pay Auth API
+  version: 1.0.0
+  description: OpenAPI-спецификация сервиса аутентификации и управления сессиями.
+
+servers:
+  - url: https://api.example.com
+    description: Пример адреса API
+
+paths:
+  /auth/register/start:
+    post:
+      summary: Начало регистрации по номеру телефона
+      description: Отправляет SMS-код на указанный номер телефона.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone]
+              properties:
+                phone:
+                  type: string
+                  description: Номер телефона в международном формате
+                  example: "+79001234567"
+      responses:
+        '200':
+          description: Код подтверждения отправлен
+        '400':
+          description: Некорректный номер телефона
+        '409':
+          description: Пользователь с таким номером уже существует
+
+  /auth/register/verify:
+    post:
+      summary: Подтверждение SMS-кода и завершение регистрации
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone, code]
+              properties:
+                phone:
+                  type: string
+                  example: "+79001234567"
+                code:
+                  type: string
+                  description: Код подтверждения из SMS
+                  example: "4008"
+      responses:
+        '200':
+          description: Номер подтверждён, пользователь создан, токены выданы
+        '400':
+          description: Неверный или просроченный код
+        '409':
+          description: Пользователь с таким номером уже существует
+
+  /auth/login:
+    post:
+      summary: Вход в систему по номеру телефона и паролю
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone, password]
+              properties:
+                phone:
+                  type: string
+                  example: "+79001234567"
+                password:
+                  type: string
+                  format: password
+                  example: "ExamplePassword123"
+      responses:
+        '200':
+          description: Вход выполнен, токены выданы
+        '400':
+          description: Некорректные данные запроса
+        '401':
+          description: Неверный номер телефона или пароль
+
+  /auth/logout:
+    post:
+      summary: Выход из системы
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Сессия завершена
+        '401':
+          description: Отсутствует или недействителен токен
+
+  /auth/refresh:
+    post:
+      summary: Обновление токенов
+      description: Обменивает действительный refresh-токен на новую пару токенов.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken:
+                  type: string
+                  description: Refresh-токен
+                  example: "example-refresh-token"
+      responses:
+        '200':
+          description: Токены обновлены
+        '401':
+          description: Refresh-токен недействителен или истёк
+
+  /auth/sessions:
+    get:
+      summary: Получение списка активных сессий пользователя
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Список активных сессий
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Session'
+        '401':
+          description: Отсутствует или недействителен токен
+
+  /auth/sessions/{session_id}:
+    delete:
+      summary: Завершение конкретной сессии
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: session_id
+          in: path
+          required: true
+          description: Идентификатор сессии
+          schema:
+            type: string
+          example: "session-123"
+      responses:
+        '200':
+          description: Сессия завершена
+        '401':
+          description: Отсутствует или недействителен токен
+        '404':
+          description: Сессия не найдена
+
+  /auth/profile:
+    get:
+      summary: Получение профиля текущего пользователя
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Профиль пользователя
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '401':
+          description: Отсутствует или недействителен токен
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    Session:
+      type: object
+      required: [session_id, created_at]
+      properties:
+        session_id:
+          type: string
+          example: "session-123"
+        created_at:
+          type: string
+          format: date-time
+          example: "2026-10-21T12:00:00Z"
+        device:
+          type: string
+          example: "MacBook Air"
+        is_current:
+          type: boolean
+          example: true
+
+    UserProfile:
+      type: object
+      required: [id, phone]
+      properties:
+        id:
+          type: string
+          example: "user-123"
+        phone:
+          type: string
+          example: "+79001234567"
+        name:
+          type: string
+          example: "Александр"
